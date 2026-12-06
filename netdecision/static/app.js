@@ -1,13 +1,8 @@
 "use strict";
 
-const labels = {
-  physical_link: "Check the physical link",
-  bgp_session: "Check the BGP session",
-  route_policy: "Check route policy",
-  review: "Request engineer review",
-};
-
 const form = document.querySelector("#incident-form");
+const picker = document.querySelector("#workflow");
+const sampleGroup = document.querySelector("#samples");
 const evidence = document.querySelector("#evidence");
 const analyze = document.querySelector("#analyze");
 const clear = document.querySelector("#clear");
@@ -15,9 +10,11 @@ const error = document.querySelector("#error");
 const count = document.querySelector("#evidence-count");
 const result = document.querySelector("#result");
 const status = document.querySelector("#result-status");
-const sampleButtons = [...document.querySelectorAll("[data-sample]")];
 const setText = (id, value) => { document.getElementById(id).textContent = value; };
-let samples = {};
+const drafts = new Map();
+let workflows = {};
+let workflowId = "";
+let activeSample = "";
 
 function showError(message = "") {
   error.hidden = !message;
@@ -32,32 +29,59 @@ function showStatus(title, detail) {
   setText("status-detail", detail);
 }
 
-function refreshEvidence(activeSample = "") {
+function refreshEvidence(sampleId = "") {
+  activeSample = sampleId;
   count.textContent = `${evidence.value.length.toLocaleString()} / ${evidence.maxLength.toLocaleString()}`;
   clear.disabled = !evidence.value;
-  sampleButtons.forEach((button) => {
+  sampleGroup.querySelectorAll("button").forEach((button) => {
     button.setAttribute("aria-pressed", String(button.dataset.sample === activeSample));
   });
   showError();
   showStatus("Ready to analyze", "Analyze the evidence to compare Laya with the rules baseline.");
 }
 
-function loadSample(id) {
-  evidence.value = samples[id];
-  refreshEvidence(id);
+function switchWorkflow(nextId) {
+  if (workflowId) drafts.set(workflowId, { evidence: evidence.value, activeSample });
+  const workflow = workflows[nextId];
+  const firstSample = workflow.samples[0];
+  const keepEditor = !workflowId && evidence.value !== "";
+  const draft = drafts.get(nextId) ?? {
+    evidence: keepEditor ? evidence.value : firstSample.evidence,
+    activeSample: keepEditor ? "" : firstSample.id,
+  };
+
+  workflowId = nextId;
+  picker.value = nextId;
+  evidence.value = draft.evidence;
+  evidence.placeholder = workflow.placeholder;
+  setText("evidence-hint", workflow.hint);
+  sampleGroup.replaceChildren(...workflow.samples.map((sample) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.sample = sample.id;
+    button.textContent = sample.label;
+    button.addEventListener("click", () => {
+      evidence.value = sample.evidence;
+      refreshEvidence(sample.id);
+    });
+    return button;
+  }));
+  refreshEvidence(draft.activeSample);
 }
 
 function setBusy(busy) {
   analyze.disabled = busy;
+  picker.disabled = busy;
   clear.disabled = busy || !evidence.value;
   evidence.readOnly = busy;
-  sampleButtons.forEach((button) => {
-    button.disabled = busy || !samples[button.dataset.sample];
+  sampleGroup.querySelectorAll("button").forEach((button) => {
+    button.disabled = busy;
   });
   setText("analyze-label", busy ? "Analyzing locally…" : "Analyze incident");
 }
 
 function showResult(data) {
+  const labels = workflows[workflowId].titles;
   status.hidden = true;
   result.hidden = false;
   document.querySelector("#recommendation").classList.toggle("review", data.recommendation === "review");
@@ -83,24 +107,24 @@ function showResult(data) {
   }
 }
 
-async function initializeSamples() {
+async function initializeWorkflows() {
   try {
-    const response = await fetch("/api/examples");
-    if (!response.ok) throw new Error("Sample evidence could not be loaded.");
+    const response = await fetch("/api/workflows");
+    if (!response.ok) throw new Error("Workflows could not be loaded.");
     const data = await response.json();
-    samples = data.samples;
+    workflows = data.workflows;
+    picker.replaceChildren(...Object.entries(workflows).map(([id, workflow]) => new Option(workflow.name, id)));
     evidence.maxLength = data.maxEvidence;
-    if (!evidence.value) loadSample("timer-expiry");
-    setBusy(analyze.disabled);
+    switchWorkflow(picker.value);
+    setBusy(false);
   } catch {
-    showError("Sample evidence is unavailable. You can paste your own observations.");
+    picker.replaceChildren(new Option("Workflows unavailable"));
+    showError("Reload the page to reconnect to the local workspace.");
   }
 }
 
+picker.addEventListener("change", () => switchWorkflow(picker.value));
 evidence.addEventListener("input", () => refreshEvidence());
-sampleButtons.forEach((button) => {
-  button.addEventListener("click", () => loadSample(button.dataset.sample));
-});
 clear.addEventListener("click", () => {
   evidence.value = "";
   refreshEvidence();
@@ -123,7 +147,7 @@ form.addEventListener("submit", async (event) => {
     const response = await fetch("/api/triage", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ evidence: snapshot }),
+      body: JSON.stringify({ evidence: snapshot, workflow: workflowId }),
     });
     const data = await response.json();
     if (!response.ok) {
@@ -140,4 +164,4 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
-initializeSamples();
+initializeWorkflows();

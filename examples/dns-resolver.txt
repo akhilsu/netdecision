@@ -1,0 +1,3 @@
+10:05 UTC  Multiple office clients report that the configured recursive resolver timed out on queries for app.example.test and docs.example.test.
+10:06 UTC  The same clients resolve both names using the backup resolver.
+10:07 UTC  A direct query to the authoritative server returns the expected records.

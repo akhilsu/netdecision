@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Triage recorded BGP incidents with a local model and a rules baseline.">
-  <title>NetDecision · Local BGP incident triage</title>
+  <meta name="description" content="Triage BGP routing and DNS resolution incidents with a local model and Python rules.">
+  <title>NetDecision · Network incident triage</title>
   <link rel="stylesheet" href="/app.css">
   <script src="/app.js" defer></script>
 </head>
@@ -12,13 +12,13 @@
   <a class="skip-link" href="#workspace">Skip to incident workspace</a>
   <header class="topbar">
     <div class="shell topbar-inner">
-      <a class="brand" href="#top">
+      <a class="brand" href="/">
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
         NetDecision
       </a>
       <nav aria-label="Main navigation">
-        <a href="#workspace">Workspace</a>
-        <a href="#about">About<span class="desktop-only"> NetDecision</span></a>
+        <a href="/" aria-current="page">Workspace</a>
+        <a href="/about">About<span class="desktop-only"> NetDecision</span></a>
       </nav>
     </div>
   </header>
@@ -26,8 +26,8 @@
   <main id="top" class="shell">
     <section class="hero" aria-labelledby="page-title">
       <div>
-        <h1 id="page-title">BGP incident triage</h1>
-        <p>Turn router logs and network observations into a first diagnostic step.</p>
+        <h1 id="page-title">Network incident triage</h1>
+        <p>Choose a workflow, add your observations, and get a first diagnostic step.</p>
       </div>
       <div class="local-note">
         <span class="local-dot" aria-hidden="true"></span>
@@ -41,17 +41,18 @@
           <h2>Incident evidence</h2>
           <p>Paste a short snapshot or start with a sample.</p>
         </div>
-        <div class="samples" role="group" aria-label="Load sample evidence">
-          <button type="button" data-sample="timer-expiry" aria-pressed="false" disabled>BGP session</button>
-          <button type="button" data-sample="optic-los" aria-pressed="false" disabled>Physical link</button>
-          <button type="button" data-sample="import-prefix-list" aria-pressed="false" disabled>Route policy</button>
-          <button type="button" data-sample="partial-telemetry" aria-pressed="false" disabled>Incomplete evidence</button>
+        <div class="workflow-picker">
+          <label for="workflow">Workflow</label>
+          <select id="workflow" name="workflow" disabled>
+            <option value="">Loading workflows…</option>
+          </select>
         </div>
+        <div class="samples" id="samples" role="group" aria-label="Load sample evidence"></div>
         <div class="field-header">
           <label for="evidence">Logs and observations</label>
           <button type="button" class="text-button" id="clear" disabled>Clear</button>
         </div>
-        <textarea id="evidence" name="evidence" rows="7" required maxlength="1200" spellcheck="false"
+        <textarea id="evidence" name="evidence" rows="6" required maxlength="1200" spellcheck="false"
           aria-describedby="evidence-hint evidence-count"
           placeholder="Include neighbor state, interface status, and any changes in reachability."></textarea>
         <div class="field-meta">
@@ -60,7 +61,7 @@
         </div>
         <p id="error" class="error" role="alert" hidden></p>
         <div class="form-actions">
-          <button type="submit" class="primary-button" id="analyze">
+          <button type="submit" class="primary-button" id="analyze" disabled>
             <span id="analyze-label">Analyze incident</span><span aria-hidden="true">→</span>
           </button>
           <span class="advisory">Read-only analysis</span>
@@ -90,56 +91,13 @@
           <p id="agreement" class="result-note"></p>
           <details class="scores">
             <summary>View raw model scores</summary>
-            <p>Scores rank the options. They have no calibration on operational BGP incidents.</p>
+            <p>Scores rank the options. They have no calibration on operational incident data.</p>
             <dl id="score-list"></dl>
           </details>
         </div>
       </section>
     </section>
-
-    <section id="about" class="about" aria-labelledby="about-title">
-      <header class="about-header">
-        <div>
-          <h2 id="about-title">About NetDecision</h2>
-          <p>NetDecision helps operators choose where to investigate a BGP incident. BGP, or Border Gateway Protocol, lets routers exchange information about which networks they can reach.</p>
-        </div>
-        <a href="#workspace">Back to workspace ↑</a>
-      </header>
-      <div class="about-grid">
-        <article class="panel about-card">
-          <span class="section-label">From logs to a runbook</span>
-          <h3>How triage works</h3>
-          <p>Laya and the Python rules read the same snapshot. Each suggests a runbook, a short set of checks for the operator. NetDecision recommends engineer review when they disagree or both select review.</p>
-        </article>
-        <article class="panel about-card">
-          <span class="section-label">System 1 decision model</span>
-          <h3>Why Laya</h3>
-          <p>Laya evaluates a fixed list of choices in one forward pass. Its System 1 design fits a quick first judgment. An engineer can then inspect the underlying logs and diagnose the cause.</p>
-        </article>
-        <article class="panel about-card">
-          <span class="section-label">On-device processing</span>
-          <h3>Where your evidence goes</h3>
-          <p>The browser sends your evidence to a Python process on this device. After initial setup, the model loads from disk and works offline. NetDecision keeps evidence in memory during the request and saves no incident history.</p>
-        </article>
-      </div>
-
-      <div class="panel technical">
-        <h3>Technical details</h3>
-        <details>
-          <summary>Local inference and network access</summary>
-          <p>NetDecision serves its interface on the loopback address <code>127.0.0.1</code>. Python loads Laya with a pinned English checkpoint and Hugging Face offline mode enabled. Setup uses PyPI for dependencies and Hugging Face for the checkpoint. The UI ships its scripts and styles with the project.</p>
-        </details>
-        <details>
-          <summary>Recommendation policy and operational limits</summary>
-          <p>The keyword baseline matches explicit signals for physical link, BGP session, and route policy. The agreement policy can still suggest the wrong runbook if both methods make the same mistake. Recommendations stay advisory. The app issues no router commands and applies no configuration changes.</p>
-        </details>
-        <details>
-          <summary>Benchmark on 16 synthetic incidents</summary>
-          <p>The Python rules matched 9 of 16 target runbooks, and Laya matched 7 of 16. The agreement policy flagged 3 of 4 cases labeled for review. Both methods followed the same stale timer alert in the fourth case. The bundled CLI benchmark reproduces the comparison.</p>
-        </details>
-      </div>
-    </section>
   </main>
-  <footer class="shell page-footer"><span>NetDecision</span><span>Local BGP incident triage with Laya</span></footer>
+  <footer class="shell page-footer"><span>NetDecision</span><span>Local network incident triage with Laya</span></footer>
 </body>
 </html>

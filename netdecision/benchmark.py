@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from statistics import median
 from time import perf_counter
 
-from .triage import RUNBOOKS, combined_choice
+from .triage import BGP, combined_choice
 
 
 @dataclass(frozen=True)
@@ -13,7 +13,7 @@ class Incident:
     expected: str
 
 
-def read_incidents(path):
+def read_incidents(path, workflow=BGP):
     incidents = []
     seen = set()
     with path.open(encoding="utf-8") as stream:
@@ -27,7 +27,7 @@ def read_incidents(path):
                     raise ValueError("id, evidence and expected must be nonempty strings")
                 if incident.id in seen:
                     raise ValueError(f"duplicate incident id {incident.id!r}")
-                if incident.expected not in RUNBOOKS:
+                if incident.expected not in workflow.runbooks:
                     raise ValueError(f"unknown runbook {incident.expected!r}")
             except (ValueError, KeyError, TypeError) as error:
                 raise ValueError(f"{path}:{line_number}: {error}") from error

@@ -6,7 +6,7 @@ from threading import Lock
 
 from .benchmark import read_incidents
 from .checkpoint import load_checkpoint
-from .triage import analyze_evidence
+from .triage import WORKFLOWS, analyze_evidence
 
 HOST = "127.0.0.1"
 MAX_EVIDENCE = 1200
@@ -14,17 +14,18 @@ MAX_BODY_BYTES = 8192
 STATIC_DIR = Path(__file__).with_name("static")
 ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
+    "/about": ("about.html", "text/html; charset=utf-8"),
+    "/about/": ("about.html", "text/html; charset=utf-8"),
     "/app.css": ("app.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
 }
-SAMPLES = ("timer-expiry", "optic-los", "import-prefix-list", "partial-telemetry")
 
 
 class WorkspaceServer(ThreadingHTTPServer):
-    def __init__(self, address, agent, samples):
+    def __init__(self, address, agent, workflows):
         super().__init__(address, WorkspaceHandler)
         self.agent = agent
-        self.samples = samples
+        self.workflows = workflows
         self.inference_lock = Lock()
 
 
@@ -67,7 +68,14 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             self.respond(HTTPStatus.NO_CONTENT, "image/x-icon", b"")
         elif self.path == "/api/examples":
             self.json_response(HTTPStatus.OK, {
-                "samples": self.server.samples,
+                "samples": {
+                    sample["id"]: sample["evidence"] for sample in self.server.workflows["bgp"]["samples"]
+                },
+                "maxEvidence": MAX_EVIDENCE,
+            })
+        elif self.path == "/api/workflows":
+            self.json_response(HTTPStatus.OK, {
+                "workflows": self.server.workflows,
                 "maxEvidence": MAX_EVIDENCE,
             })
         elif self.path in ASSETS:
@@ -90,9 +98,14 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             if not 0 < length <= MAX_BODY_BYTES or "Transfer-Encoding" in self.headers:
                 raise ValueError
             self.connection.settimeout(5)
-            evidence = json.loads(self.rfile.read(length))["evidence"]
+            request = json.loads(self.rfile.read(length))
+            evidence = request["evidence"]
+            workflow_id = request.get("workflow", "bgp")
         except (ValueError, KeyError, TypeError, TimeoutError):
             self.json_response(HTTPStatus.BAD_REQUEST, {"error": "Send a short JSON evidence snapshot."})
+            return
+        if not isinstance(workflow_id, str) or workflow_id not in WORKFLOWS:
+            self.json_response(HTTPStatus.BAD_REQUEST, {"error": "Choose a supported workflow."})
             return
         if not isinstance(evidence, str) or not 1 <= len(evidence.strip()) <= MAX_EVIDENCE:
             self.json_response(HTTPStatus.BAD_REQUEST, {
@@ -109,7 +122,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
         self.connection.settimeout(None)
         try:
             with self.server.inference_lock:
-                result = analyze_evidence(self.server.agent, evidence)
+                result = analyze_evidence(self.server.agent, evidence, WORKFLOWS[workflow_id])
         except (ValueError, RuntimeError):
             self.json_response(HTTPStatus.INTERNAL_SERVER_ERROR, {
                 "error": "Local analysis failed. Try a shorter snapshot or restart NetDecision.",
@@ -118,13 +131,30 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
         self.json_response(HTTPStatus.OK, result)
 
 
-def serve(port, device, fixtures):
+def workspace_workflows():
+    workflows = {}
+    for key, workflow in WORKFLOWS.items():
+        evidence = {incident.id: incident.evidence for incident in read_incidents(workflow.fixture_path, workflow)}
+        workflows[key] = {
+            "name": workflow.name,
+            "hint": workflow.hint,
+            "placeholder": workflow.placeholder,
+            "titles": workflow.titles,
+            "samples": [
+                {"id": sample_id, "label": label, "evidence": evidence[sample_id]}
+                for sample_id, label in workflow.samples.items()
+            ],
+        }
+    return workflows
+
+
+def serve(port, device):
     if not 1 <= port <= 65535:
         raise ValueError("Choose a port between 1 and 65535.")
-    samples = {incident.id: incident.evidence for incident in read_incidents(fixtures) if incident.id in SAMPLES}
+    workflows = workspace_workflows()
     print("Loading the local Laya checkpoint…", flush=True)
     agent = load_checkpoint(device)
-    with WorkspaceServer((HOST, port), agent, samples) as server:
+    with WorkspaceServer((HOST, port), agent, workflows) as server:
         print(f"NetDecision is running at http://{HOST}:{server.server_port}", flush=True)
         try:
             server.serve_forever()

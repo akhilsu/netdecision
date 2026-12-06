@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from netdecision.__main__ import FIXTURES
 from netdecision.benchmark import Incident, evaluate, read_incidents
-from netdecision.triage import QUESTIONS, RUNBOOKS, combined_choice, laya_choice, rules_choice
+from netdecision.triage import DNS, QUESTIONS, RUNBOOKS, analyze_evidence, combined_choice, laya_choice, rules_choice
 
 
 class TriageTests(unittest.TestCase):
@@ -46,11 +46,31 @@ class TriageTests(unittest.TestCase):
         self.assertEqual(combined_choice("bgp_session", "physical_link"), "review")
         self.assertEqual(combined_choice("route_policy", "review"), "review")
 
+    def test_dns_uses_its_own_model_choices_and_rules(self):
+        evidence = "The recursive resolver timed out."
+        scores = dict.fromkeys(DNS.runbooks, 0.25)
+
+        def predict(state, questions):
+            self.assertEqual(state, evidence)
+            self.assertEqual(questions, DNS.questions)
+            return {"answers": {"runbook": {"choice": "dns_resolver", "probabilities": scores}}}
+
+        result = analyze_evidence(SimpleNamespace(predict=predict), evidence, DNS)
+        self.assertEqual(result["recommendation"], "dns_resolver")
+        self.assertEqual(result["runbook"], DNS.runbooks["dns_resolver"])
+        self.assertEqual(rules_choice(evidence), "review")
+
 
 class BenchmarkTests(unittest.TestCase):
     def test_fixtures_cover_all_runbooks(self):
         incidents = read_incidents(FIXTURES)
         self.assertEqual({incident.expected for incident in incidents}, RUNBOOKS.keys())
+
+    def test_dns_fixtures_cover_all_dns_runbooks(self):
+        incidents = read_incidents(DNS.fixture_path, DNS)
+        self.assertEqual({incident.expected for incident in incidents}, DNS.runbooks.keys())
+        with self.assertRaisesRegex(ValueError, "unknown runbook"):
+            read_incidents(DNS.fixture_path)
 
     def test_rejects_duplicate_ids(self):
         row = json.dumps({"id": "case-1", "evidence": "No data", "expected": "review"})

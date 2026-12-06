@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="How NetDecision uses Laya and Python rules for local network incident triage.">
+  <title>About NetDecision</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#about">Skip to project details</a>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        NetDecision
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="/">Workspace</a>
+        <a href="/about" aria-current="page">About<span class="desktop-only"> NetDecision</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="about" class="shell">
+    <section class="hero about-hero" aria-labelledby="about-title">
+      <div>
+        <h1 id="about-title">About NetDecision</h1>
+        <p>NetDecision helps network operators choose where to investigate a BGP routing or DNS resolution incident.</p>
+      </div>
+      <a class="hero-link" href="/">Open workspace <span aria-hidden="true">→</span></a>
+    </section>
+
+    <div class="about-grid">
+      <article class="panel about-card">
+        <h2>How triage works</h2>
+        <p>Choose a workflow and provide a snapshot of the incident. Laya and the Python rules each suggest a runbook, a short set of checks for the operator. If they disagree, NetDecision recommends engineer review.</p>
+      </article>
+      <article class="panel about-card">
+        <h2>Why Laya</h2>
+        <p>Laya evaluates a fixed list of choices in one forward pass. This System 1 design fits a quick first judgment. An engineer can then inspect the evidence and diagnose the cause.</p>
+      </article>
+      <article class="panel about-card">
+        <h2>Where your evidence goes</h2>
+        <p>Your browser sends evidence to a Python process on this device. After setup, the model loads from disk and runs offline. NetDecision processes submissions in memory and saves no incident history.</p>
+      </article>
+    </div>
+
+    <section class="panel technical" aria-labelledby="technical-title">
+      <h2 id="technical-title">Workflows and technical details</h2>
+      <details>
+        <summary>What the BGP and DNS workflows cover</summary>
+        <p>BGP, or Border Gateway Protocol, helps routers exchange reachability information. The BGP workflow looks at peer sessions, physical interfaces, and route policy. DNS, or Domain Name System, resolves names to records such as IP addresses. The DNS workflow looks at the affected client, the recursive resolver it asks, and the authoritative server responsible for the records.</p>
+      </details>
+      <details>
+        <summary>Offline inference and local access</summary>
+        <p>The interface listens on the loopback address <code>127.0.0.1</code>. Python loads the pinned English Laya checkpoint from disk with Hugging Face offline mode enabled. Initial setup uses PyPI and Hugging Face. The interface, example evidence, and inference run locally after setup.</p>
+      </details>
+      <details>
+        <summary>Recommendation policy and operational limits</summary>
+        <p>Each workflow has its own Laya choices and Python keyword rules. If both methods pick the same diagnostic step, NetDecision displays it. Agreement can still be wrong when both methods follow the same misleading evidence. The app gives advisory output and issues no commands to network devices.</p>
+      </details>
+      <details>
+        <summary>Reproduce the workflow benchmarks</summary>
+        <p>On the bundled synthetic incidents, the Python rules matched 9 of 16 BGP runbooks and 8 of 12 DNS runbooks. Laya matched 7 in each workflow. The agreement policy caught 5 of 7 cases labeled for review. Both methods followed the same stale evidence in the other two cases.</p>
+        <p>Compare the model, rules, and agreement policy with <code>python -m netdecision benchmark --workflow bgp</code> and <code>python -m netdecision benchmark --workflow dns</code>.</p>
+      </details>
+    </section>
+  </main>
+  <footer class="shell page-footer"><span>NetDecision</span><span>Local network incident triage with Laya</span></footer>
+</body>
+</html>

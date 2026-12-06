@@ -5,16 +5,16 @@ from time import perf_counter
 
 from .benchmark import combine_results, evaluate, read_incidents
 from .checkpoint import REVISION, download_checkpoint, load_checkpoint
-from .triage import analyze_evidence, laya_choice, rules_choice
+from .triage import BGP, WORKFLOWS, analyze_evidence, laya_choice, rules_choice
 
-FIXTURES = Path(__file__).resolve().parents[1] / "examples" / "incidents.jsonl"
+FIXTURES = BGP.fixture_path
 
 
 def triage(args):
     evidence = args.incident.read_text(encoding="utf-8").strip()
     if not evidence:
         raise ValueError("The incident file is empty.")
-    result = analyze_evidence(load_checkpoint(args.device), evidence)
+    result = analyze_evidence(load_checkpoint(args.device), evidence, WORKFLOWS[args.workflow])
     if args.json:
         print(json.dumps(result, indent=2))
         return
@@ -25,17 +25,18 @@ def triage(args):
 
 
 def benchmark(args):
-    incidents = read_incidents(args.incidents)
+    workflow = WORKFLOWS[args.workflow]
+    incidents = read_incidents(args.incidents or workflow.fixture_path, workflow)
     start = perf_counter()
     agent = load_checkpoint(args.device)
     model_load_ms = (perf_counter() - start) * 1000
-    laya_choice(agent, "BGP neighbor status is unavailable.")  # Untimed model warm-up.
+    laya_choice(agent, "Network observations are unavailable.", workflow)  # Untimed model warm-up.
     results = {
         "device": str(agent.device),
         "checkpoint_revision": REVISION,
         "model_load_ms": model_load_ms,
-        "rules": evaluate(incidents, rules_choice),
-        "laya": evaluate(incidents, lambda evidence: laya_choice(agent, evidence)[0]),
+        "rules": evaluate(incidents, lambda evidence: rules_choice(evidence, workflow)),
+        "laya": evaluate(incidents, lambda evidence: laya_choice(agent, evidence, workflow)[0]),
     }
     results["combined"] = combine_results(results["rules"], results["laya"])
     if args.json:
@@ -62,7 +63,7 @@ def benchmark(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Triage recorded BGP incidents with local Laya.")
+    parser = argparse.ArgumentParser(description="Triage recorded network incidents with local Laya.")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("setup", help="download the pinned checkpoint")
 
@@ -70,12 +71,13 @@ def main():
     single.add_argument("incident", type=Path)
 
     bench = commands.add_parser("benchmark", help="compare Laya and rules on labeled JSONL")
-    bench.add_argument("--incidents", type=Path, default=FIXTURES)
+    bench.add_argument("--incidents", type=Path)
     web = commands.add_parser("web", help="launch the local browser interface")
     web.add_argument("--port", type=int, default=8765)
     for command in (single, bench, web):
         command.add_argument("--device", choices=("cpu", "mps"), default="cpu")
     for command in (single, bench):
+        command.add_argument("--workflow", choices=WORKFLOWS, default="bgp")
         command.add_argument("--json", action="store_true", help="write machine-readable results")
 
     args = parser.parse_args()
@@ -87,7 +89,7 @@ def main():
         elif args.command == "web":
             from .web import serve
 
-            serve(args.port, args.device, FIXTURES)
+            serve(args.port, args.device)
         else:
             benchmark(args)
     except ModuleNotFoundError as error:
