@@ -44,3 +44,16 @@ def laya_choice(agent, evidence):
     if choice not in RUNBOOKS or probabilities.keys() != RUNBOOKS.keys():
         raise ValueError("Laya returned an unexpected set of runbook options.")
     return choice, probabilities
+
+
+def analyze_evidence(agent, evidence):
+    choice, scores = laya_choice(agent, evidence)
+    baseline = rules_choice(evidence)
+    recommendation = combined_choice(choice, baseline)
+    return {
+        "laya": choice,
+        "rules": baseline,
+        "recommendation": recommendation,
+        "scores": scores,
+        "runbook": RUNBOOKS[recommendation],
+    }

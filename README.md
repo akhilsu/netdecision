@@ -1,10 +1,10 @@
 # NetDecision
 
-NetDecision is a local Python CLI for replaying BGP incidents. It gives the same evidence to Laya and a keyword baseline, shows their proposed runbooks, and recommends engineer review when they disagree. The runbooks cover physical links, BGP sessions, route policy, and cases that need more evidence. The CLI reads local files and produces advisory output.
+NetDecision is a local browser workspace and Python CLI for replaying BGP incidents. It gives the same evidence to Laya and a keyword baseline, shows their proposed runbooks, and recommends engineer review when they disagree. The runbooks cover physical links, BGP sessions, route policy, and cases that need more evidence.
 
 ## Set up
 
-The pinned environment was verified on an Apple Silicon Mac with Python 3.14. From the repository root:
+The pinned environment was verified on an Apple Silicon Mac with Python 3.14. Run these commands from the repository root.
 
 ```bash
 python3.14 -m venv .venv
@@ -14,6 +14,16 @@ python -m netdecision setup
 ```
 
 Setup installs Laya 0.3.20 from PyPI and downloads the public English checkpoint, about 809 MiB on disk. The checkpoint lives in `.models/` and the CLI loads it from that directory with Hugging Face offline mode enabled. Both CPU and Apple GPU inference run in the Python process. [Laya package](https://pypi.org/project/laya/0.3.20/) · [Pinned checkpoint](https://huggingface.co/convaiinnovations/laya/tree/fe2b7719c095b82cdb2bfeedefc1fee30e506c21)
+
+## Open the browser workspace
+
+```bash
+python -m netdecision web
+```
+
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765), choose a sample or paste a short evidence snapshot, then select **Analyze incident**. The result shows the suggested runbook, both classifications, and expandable model scores. **About NetDecision** explains local inference, System 1 decisions, and the synthetic benchmark.
+
+The server binds to the local device and serves its interface assets from this repository. Use `--port 9000` for a different loopback port or `--device mps` for Apple GPU inference. Press Ctrl+C in the terminal to stop it.
 
 ## Replay an incident
 

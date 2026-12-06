@@ -5,7 +5,7 @@ from time import perf_counter
 
 from .benchmark import combine_results, evaluate, read_incidents
 from .checkpoint import REVISION, download_checkpoint, load_checkpoint
-from .triage import RUNBOOKS, combined_choice, laya_choice, rules_choice
+from .triage import analyze_evidence, laya_choice, rules_choice
 
 FIXTURES = Path(__file__).resolve().parents[1] / "examples" / "incidents.jsonl"
 
@@ -14,20 +14,13 @@ def triage(args):
     evidence = args.incident.read_text(encoding="utf-8").strip()
     if not evidence:
         raise ValueError("The incident file is empty.")
-    choice, scores = laya_choice(load_checkpoint(args.device), evidence)
-    baseline = rules_choice(evidence)
-    recommendation = combined_choice(choice, baseline)
+    result = analyze_evidence(load_checkpoint(args.device), evidence)
     if args.json:
-        print(json.dumps({
-            "laya": choice,
-            "rules": baseline,
-            "recommendation": recommendation,
-            "scores": scores,
-            "runbook": RUNBOOKS[recommendation],
-        }, indent=2))
+        print(json.dumps(result, indent=2))
         return
-    print(f"Laya            {choice}\nRules           {baseline}\nRecommendation  {recommendation}")
-    print(f"\n{RUNBOOKS[recommendation]}")
+    print(f"Laya            {result['laya']}\nRules           {result['rules']}\nRecommendation  {result['recommendation']}")
+    print(f"\n{result['runbook']}")
+    scores = result["scores"]
     print("\nRaw model scores  " + "  ".join(f"{name} {score:.3f}" for name, score in scores.items()))
 
 
@@ -78,8 +71,11 @@ def main():
 
     bench = commands.add_parser("benchmark", help="compare Laya and rules on labeled JSONL")
     bench.add_argument("--incidents", type=Path, default=FIXTURES)
-    for command in (single, bench):
+    web = commands.add_parser("web", help="launch the local browser interface")
+    web.add_argument("--port", type=int, default=8765)
+    for command in (single, bench, web):
         command.add_argument("--device", choices=("cpu", "mps"), default="cpu")
+    for command in (single, bench):
         command.add_argument("--json", action="store_true", help="write machine-readable results")
 
     args = parser.parse_args()
@@ -88,6 +84,10 @@ def main():
             print(download_checkpoint())
         elif args.command == "triage":
             triage(args)
+        elif args.command == "web":
+            from .web import serve
+
+            serve(args.port, args.device, FIXTURES)
         else:
             benchmark(args)
     except ModuleNotFoundError as error:
