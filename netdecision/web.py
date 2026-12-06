@@ -5,7 +5,7 @@ from pathlib import Path
 from threading import Lock
 
 from .benchmark import read_incidents
-from .checkpoint import load_checkpoint
+from .checkpoint import EvidenceTooLong, load_checkpoint
 from .triage import WORKFLOWS, analyze_evidence
 
 HOST = "127.0.0.1"
@@ -123,6 +123,9 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
         try:
             with self.server.inference_lock:
                 result = analyze_evidence(self.server.agent, evidence, WORKFLOWS[workflow_id])
+        except EvidenceTooLong as error:
+            self.json_response(HTTPStatus.BAD_REQUEST, {"error": str(error)})
+            return
         except (ValueError, RuntimeError):
             self.json_response(HTTPStatus.INTERNAL_SERVER_ERROR, {
                 "error": "Local analysis failed. Try a shorter snapshot or restart NetDecision.",

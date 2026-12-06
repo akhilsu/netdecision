@@ -6,7 +6,9 @@ from types import SimpleNamespace
 
 from netdecision.__main__ import FIXTURES
 from netdecision.benchmark import Incident, evaluate, read_incidents
-from netdecision.triage import DNS, QUESTIONS, RUNBOOKS, analyze_evidence, combined_choice, laya_choice, rules_choice
+from netdecision.checkpoint import MODEL_DIR, MODEL_FILES, EvidenceTooLong, load_checkpoint
+from netdecision.triage import DNS, QUESTIONS, RUNBOOKS, WORKFLOWS, analyze_evidence, combined_choice, laya_choice, rules_choice
+from netdecision.web import MAX_EVIDENCE
 
 
 class TriageTests(unittest.TestCase):
@@ -91,3 +93,14 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(result["missed_reviews"], 1)
         self.assertEqual(result["unnecessary_reviews"], 1)
         self.assertGreaterEqual(result["median_ms"], 0)
+
+
+@unittest.skipUnless(all((MODEL_DIR / name).is_file() for name in MODEL_FILES), "local checkpoint required")
+class CheckpointTests(unittest.TestCase):
+    def test_rejects_dense_evidence_within_browser_character_limit(self):
+        evidence = ("f9:" * 350) + "\nThe recursive resolver timed out."
+        self.assertLess(len(evidence), MAX_EVIDENCE)
+        with load_checkpoint("cpu") as agent:
+            for workflow in WORKFLOWS.values():
+                with self.subTest(workflow=workflow.name), self.assertRaisesRegex(EvidenceTooLong, "token limit"):
+                    laya_choice(agent, evidence, workflow)

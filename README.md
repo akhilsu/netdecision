@@ -39,7 +39,7 @@ python -m netdecision benchmark --workflow dns --device mps --json
 
 The CLI defaults to BGP. The BGP example checks a peer session after a hold timer expires. The DNS example checks a recursive resolver after queries succeed through a backup resolver.
 
-Use `triage` with a UTF-8 file containing a concise English evidence snapshot. Include observation times and the relevant protocol details. Use `benchmark --incidents PATH` with a JSON Lines file containing a unique `id`, `evidence`, and an `expected` runbook supported by the selected workflow. Only `evidence` is passed to the classifiers. Both commands support `--json`.
+Use `triage` with a UTF-8 file containing a concise English evidence snapshot. Include observation times and the relevant protocol details. If dense logs exceed Laya’s token budget, the workspace and CLI ask for a shorter snapshot. Use `benchmark --incidents PATH` with a JSON Lines file containing a unique `id`, `evidence`, and an `expected` runbook supported by the selected workflow. Only `evidence` is passed to the classifiers. Both commands support `--json`.
 
 ## Benchmark results
 

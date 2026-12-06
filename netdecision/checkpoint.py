@@ -13,6 +13,31 @@ MODEL_FILES = (
 )
 
 
+class EvidenceTooLong(ValueError):
+    pass
+
+
+def require_complete_evidence(context):
+    from laya.common import build_sequence
+
+    agent = context.agent
+    max_len = context.max_len or agent.cfg["max_len"]
+    head_max_len = context.head_max_len or agent.cfg["head_max_len"]
+    question = agent._to_internal(context.questions["runbook"])
+    # Pack the empty input with the pinned Laya runtime to measure the prompt's actual overhead.
+    prompt, _ = build_sequence(agent.tok, "", question, max_len, head_max_len)
+    budget = max_len - len(prompt)
+    for evidence in context.states:
+        tokens = agent.tok(
+            evidence.replace(agent.tok.mask_token, " "),
+            add_special_tokens=False,
+            truncation=True,
+            max_length=budget + 1,
+        )["input_ids"]
+        if len(tokens) > budget:
+            raise EvidenceTooLong("This snapshot exceeds Laya’s token limit. Keep the observations most relevant to one incident and try again.")
+
+
 def download_checkpoint():
     os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
     from huggingface_hub import snapshot_download
@@ -35,4 +60,4 @@ def load_checkpoint(device):
     os.environ["TOKENIZERS_PARALLELISM"] = "false"
     import laya
 
-    return laya.load(str(MODEL_DIR), device=device)
+    return laya.load(str(MODEL_DIR), device=device, on_predict_start=require_complete_evidence)
