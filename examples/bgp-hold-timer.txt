@@ -1,0 +1,4 @@
+14:04:00  Neighbor 192.0.2.2 moved from Established to Idle. Hold timer expired.
+14:04:03  The connected interface is up, with steady optical levels and no new errors.
+14:04:05  Reachability to the peer's directly connected address still succeeds.
+14:04:12  Prefixes learned through this neighbor are absent from the routing table.
