@@ -5,6 +5,8 @@ NetDecision is a local browser workspace and Python CLI for network incident tri
 - **BGP routing** covers physical links, peer sessions, and route policy.
 - **DNS resolution** covers client settings, recursive resolvers, and authoritative DNS zones.
 
+![NetDecision workspace showing the DNS resolver timeout sample and suggested diagnostic checks](docs/netdecision-dns-triage.jpg)
+
 ## Set up
 
 The pinned environment was verified on an Apple Silicon Mac with Python 3.14. Run these commands from the repository root.
@@ -24,7 +26,7 @@ Setup installs Laya 0.3.20 from PyPI and downloads the public English checkpoint
 python -m netdecision web
 ```
 
-Open the workspace and select a workflow. Load a sample or paste a short evidence snapshot, then select **Analyze incident**. The result shows the suggested runbook, both classifications, and expandable model scores. The separate About page explains the workflows, local inference, and System 1 decisions. [Workspace](http://127.0.0.1:8765/) · [About NetDecision](http://127.0.0.1:8765/about)
+Open the workspace and select **BGP routing** or **DNS resolution**. Try a sample or paste a short evidence snapshot, then select **Analyze incident**. If you try a sample after pasting evidence, **Restore my draft** brings your text back. The result shows the suggested runbook, both classifications, and expandable model scores. The separate About page explains the workflows, local inference, and System 1 decisions. [Workspace](http://127.0.0.1:8765/) · [About NetDecision](http://127.0.0.1:8765/about)
 
 The server binds to the local device and serves its interface assets from this repository. Use `--port 9000` for a different loopback port or `--device mps` for Apple GPU inference. Press Ctrl+C in the terminal to stop it.
 
