@@ -27,11 +27,11 @@
     <section class="hero" aria-labelledby="page-title">
       <div>
         <h1 id="page-title">Network incident triage</h1>
-        <p>Choose a workflow, add your observations, and get a first diagnostic step.</p>
+        <p>Find the next step for a BGP routing or DNS resolution incident.</p>
       </div>
       <div class="local-note">
         <span class="local-dot" aria-hidden="true"></span>
-        <div><strong>Runs on this device</strong><span>Local model and local rules</span></div>
+        <div><strong>Runs on this device</strong><span>Works offline after setup</span></div>
       </div>
     </section>
 
@@ -39,21 +39,25 @@
       <form id="incident-form" class="panel evidence-panel" method="post" action="/api/triage" autocomplete="off">
         <div class="section-header">
           <h2>Incident evidence</h2>
-          <p>Paste a short snapshot or start with a sample.</p>
+          <p>Try a sample or paste your own logs and observations.</p>
         </div>
-        <div class="workflow-picker">
-          <label for="workflow">Workflow</label>
-          <select id="workflow" name="workflow" disabled>
-            <option value="">Loading workflows…</option>
-          </select>
+        <fieldset id="workflow-picker" class="workflow-picker" disabled>
+          <legend>Workflow</legend>
+          <div id="workflows" class="workflow-options"><span>Loading workflows…</span></div>
+        </fieldset>
+        <div class="sample-picker" id="sample-picker" hidden>
+          <span class="sample-label" id="sample-label">Samples</span>
+          <div class="samples" id="samples" role="group" aria-labelledby="sample-label"></div>
         </div>
-        <div class="samples" id="samples" role="group" aria-label="Load sample evidence"></div>
         <div class="field-header">
-          <label for="evidence">Logs and observations</label>
-          <button type="button" class="text-button" id="clear" disabled>Clear</button>
+          <div class="field-name">
+            <label for="evidence">Logs and observations</label>
+            <span class="sample-tag" id="evidence-source" hidden>Sample evidence</span>
+          </div>
+          <button type="button" class="text-button" id="edit-evidence" disabled>Clear</button>
         </div>
-        <textarea id="evidence" name="evidence" rows="6" required maxlength="1200" spellcheck="false"
-          aria-describedby="evidence-hint evidence-count"
+        <textarea id="evidence" name="evidence" rows="4" required maxlength="1200" spellcheck="false"
+          aria-describedby="evidence-source evidence-hint evidence-count error"
           placeholder="Include neighbor state, interface status, and any changes in reachability."></textarea>
         <div class="field-meta">
           <span id="evidence-hint">Use recent observations for one incident.</span>
@@ -64,24 +68,24 @@
           <button type="submit" class="primary-button" id="analyze" disabled>
             <span id="analyze-label">Analyze incident</span><span aria-hidden="true">→</span>
           </button>
-          <span class="advisory">Read-only analysis</span>
+          <span class="advisory">Suggests checks for an operator</span>
         </div>
       </form>
 
       <section class="panel result-panel" aria-labelledby="result-title">
         <div class="section-header">
           <h2 id="result-title">Triage result</h2>
-          <p>See both judgments and the recommended next step.</p>
+          <p>Compare Laya’s suggestion with the Python rules.</p>
         </div>
         <div id="result-status" class="empty-result" role="status" aria-live="polite">
           <span class="empty-symbol" aria-hidden="true"><i></i><i></i><i></i></span>
           <strong id="status-title">Ready to analyze</strong>
-          <span id="status-detail">Analyze the evidence to compare Laya with the rules baseline.</span>
+          <span id="status-detail">Select Analyze incident to see what to check first.</span>
         </div>
         <div id="result" hidden>
           <div id="recommendation" class="recommendation" role="status" aria-live="polite" aria-atomic="true">
             <span class="section-label">Suggested next step</span>
-            <h3 id="runbook-title"></h3>
+            <h3 id="runbook-title" tabindex="-1"></h3>
             <p id="runbook"></p>
           </div>
           <dl class="comparison">
@@ -98,6 +102,5 @@
       </section>
     </section>
   </main>
-  <footer class="shell page-footer"><span>NetDecision</span><span>Local network incident triage with Laya</span></footer>
 </body>
 </html>
